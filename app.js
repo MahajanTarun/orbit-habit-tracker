@@ -124,6 +124,9 @@
   const nowInit = new Date();
   const ui = {
     view: 'sheet',
+    habitView: window.innerWidth <= 640 ? 'list' : 'wheel',
+    habitDate: toISODate(nowInit),
+    wheelFit: false,
     clockMode: 'live',
     lastDialRenderKey: '',
     lastTickSecond: -1,
@@ -776,7 +779,142 @@
     if (mNameEl) mNameEl.textContent = `${MONTH_NAMES[ui.month]} ${ui.year}`;
   }
 
+  function renderMobileHabitList() {
+    const listEl = document.getElementById('habit-mobile-list');
+    const labelEl = document.getElementById('habit-date-label');
+    const todayBtn = document.getElementById('habit-date-today');
+    if (!listEl || !labelEl) return;
+
+    const todayStr = toISODate(new Date());
+    const selDate = new Date(ui.habitDate + 'T00:00:00');
+    const isToday = ui.habitDate === todayStr;
+
+    labelEl.textContent = isToday
+      ? `Today · ${selDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+      : selDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    if (todayBtn) todayBtn.classList.toggle('hidden', isToday);
+
+    listEl.innerHTML = '';
+    if (data.dailyHabits.length === 0) {
+      listEl.innerHTML = '<p class="muted-text text-xs">No habits yet. Tap "+ Add Habit" to create one.</p>';
+      return;
+    }
+
+    // Last 7 days ending on ui.habitDate
+    const recentDays = [];
+    for (let offset = 6; offset >= 0; offset--) {
+      const d = new Date(selDate);
+      d.setDate(selDate.getDate() - offset);
+      recentDays.push({
+        iso: toISODate(d),
+        short: DAY_NAMES[d.getDay()].slice(0, 1),
+        num: d.getDate()
+      });
+    }
+
+    const monthPrefix = toMonthKey(ui.year, ui.month);
+    const totalDaysInMonth = daysInMonth(ui.year, ui.month);
+
+    data.dailyHabits.forEach((h, idx) => {
+      const checks = h.checks || {};
+      const isDone = !!checks[ui.habitDate];
+      const monthDoneCount = Object.keys(checks).filter((k) => k.startsWith(monthPrefix) && checks[k]).length;
+
+      const card = document.createElement('div');
+      card.className = `habit-mobile-card ${isDone ? 'is-done' : ''}`;
+
+      const topRow = document.createElement('div');
+      topRow.className = 'habit-mobile-top';
+
+      const checkBtn = document.createElement('button');
+      checkBtn.type = 'button';
+      checkBtn.className = `habit-check-btn ${isDone ? 'checked' : ''}`;
+      checkBtn.style.setProperty('--habit-color', h.color || '#18181b');
+      checkBtn.setAttribute('aria-label', `Mark ${h.title} ${isDone ? 'incomplete' : 'complete'}`);
+      checkBtn.innerHTML = isDone
+        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>'
+        : '';
+      checkBtn.addEventListener('click', () => {
+        if (!h.checks) h.checks = {};
+        h.checks[ui.habitDate] = !h.checks[ui.habitDate];
+        saveState();
+        renderAll();
+      });
+
+      const info = document.createElement('div');
+      info.className = 'habit-mobile-info';
+      info.innerHTML = `
+        <div class="habit-mobile-title">${idx + 1}. ${escapeHtml(h.title)}</div>
+        <div class="habit-mobile-meta">
+          ${h.time ? `<span>${escapeHtml(h.time)}</span><span>·</span>` : ''}
+          <span>${monthDoneCount}/${totalDaysInMonth} this month</span>
+        </div>
+      `;
+      info.addEventListener('click', () => openHabitModal(h.id));
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-ghost btn-icon habit-edit-btn';
+      editBtn.title = 'Edit Habit';
+      editBtn.setAttribute('aria-label', `Edit ${h.title}`);
+      editBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+      editBtn.addEventListener('click', () => openHabitModal(h.id));
+
+      topRow.append(checkBtn, info, editBtn);
+
+      const strip = document.createElement('div');
+      strip.className = 'habit-7day-strip';
+      recentDays.forEach((day) => {
+        const dotBtn = document.createElement('button');
+        dotBtn.type = 'button';
+        const dayChecked = !!checks[day.iso];
+        dotBtn.className = `habit-day-dot ${dayChecked ? 'checked' : ''} ${day.iso === ui.habitDate ? 'is-selected' : ''}`;
+        dotBtn.style.setProperty('--habit-color', h.color || '#18181b');
+        dotBtn.title = `${h.title} — ${day.iso}`;
+        dotBtn.innerHTML = `<span class="dot-letter">${day.short}</span><span class="dot-num">${day.num}</span>`;
+        dotBtn.addEventListener('click', () => {
+          if (!h.checks) h.checks = {};
+          h.checks[day.iso] = !h.checks[day.iso];
+          saveState();
+          renderAll();
+        });
+        strip.appendChild(dotBtn);
+      });
+
+      card.append(topRow, strip);
+      listEl.appendChild(card);
+    });
+  }
+
   function renderSheetView() {
+    const isList = ui.habitView === 'list';
+    const listWrap = document.getElementById('habit-mobile-list-wrap');
+    const wheelWrap = document.getElementById('habit-wheel-wrap');
+    const descEl = document.getElementById('habit-tracker-desc');
+    document.querySelectorAll('.habit-view-tabs [data-habit-view]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.habitView === ui.habitView);
+    });
+    if (listWrap && wheelWrap) {
+      listWrap.classList.toggle('hidden', !isList);
+      wheelWrap.classList.toggle('hidden', isList);
+    }
+    if (descEl) {
+      descEl.textContent = isList
+        ? 'Tap to check off today or any of the last 7 days.'
+        : 'Tap any cell to mark a habit complete for that day.';
+    }
+
+    const circularWrapper = document.getElementById('circular-wrapper');
+    const zoomBtn = document.getElementById('wheel-zoom-toggle');
+    if (circularWrapper) {
+      circularWrapper.classList.toggle('fit-screen', ui.wheelFit);
+    }
+    if (zoomBtn) {
+      zoomBtn.textContent = ui.wheelFit ? 'Zoom In' : 'Fit Screen';
+    }
+
+    renderMobileHabitList();
+
     const svg = document.getElementById('circular-tracker-svg');
     renderCircularSVG(svg, { year: ui.year, month: ui.month, habits: data.dailyHabits });
 
@@ -1303,6 +1441,32 @@
     });
 
     document.getElementById('add-habit-btn').addEventListener('click', () => openHabitModal(null));
+    document.querySelectorAll('.habit-view-tabs [data-habit-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.habitView = btn.dataset.habitView;
+        renderSheetView();
+      });
+    });
+    const shiftHabitDate = (delta) => {
+      const d = new Date(ui.habitDate + 'T00:00:00');
+      d.setDate(d.getDate() + delta);
+      ui.habitDate = toISODate(d);
+      renderMobileHabitList();
+    };
+    const hPrev = document.getElementById('habit-date-prev');
+    const hNext = document.getElementById('habit-date-next');
+    const hToday = document.getElementById('habit-date-today');
+    const wheelZoomBtn = document.getElementById('wheel-zoom-toggle');
+    if (hPrev) hPrev.addEventListener('click', () => shiftHabitDate(-1));
+    if (hNext) hNext.addEventListener('click', () => shiftHabitDate(1));
+    if (hToday) hToday.addEventListener('click', () => {
+      ui.habitDate = toISODate(new Date());
+      renderMobileHabitList();
+    });
+    if (wheelZoomBtn) wheelZoomBtn.addEventListener('click', () => {
+      ui.wheelFit = !ui.wheelFit;
+      renderSheetView();
+    });
     document.getElementById('add-weekly-goal-btn').addEventListener('click', () => openSimpleGoalModal('weekly'));
     document.getElementById('add-monthly-goal-btn').addEventListener('click', () => openSimpleGoalModal('monthly'));
 
