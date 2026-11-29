@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orbit-tracker-v4';
+const CACHE_NAME = 'orbit-tracker-v5';
 const ASSETS = [
   './',
   './index.html',

@@ -1167,10 +1167,10 @@
 
   // Event Wiring
   function bindEvents() {
-    document.querySelectorAll('.tab-trigger').forEach((btn) => {
+    document.querySelectorAll('nav.tabs-list .tab-trigger[data-view]').forEach((btn) => {
       btn.addEventListener('click', () => {
         ui.view = btn.dataset.view;
-        document.querySelectorAll('.tab-trigger').forEach((b) => {
+        document.querySelectorAll('nav.tabs-list .tab-trigger[data-view]').forEach((b) => {
           b.classList.toggle('active', b === btn);
           b.setAttribute('aria-selected', String(b === btn));
         });
