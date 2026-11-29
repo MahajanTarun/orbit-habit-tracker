@@ -1250,16 +1250,25 @@ body.widget-mode .widget-quick-panel {
   }
 
   .topbar-inner {
-    padding: 6px 10px;
-    gap: 6px;
-    flex-wrap: nowrap;
+    padding: 8px 10px;
+    gap: 8px 6px;
+    flex-wrap: wrap;
   }
-  .brand-group { gap: 7px; }
+  .brand-group {
+    gap: 7px;
+    order: 1;
+    margin-right: auto;
+  }
   .brand-logo { width: 28px; height: 28px; }
   .brand-name { font-size: 15px; }
   #header-date-badge { display: none; }
   #print-btn { display: none; }
-  .topbar-actions { gap: 4px; }
+  .topbar-actions {
+    display: contents;
+  }
+  .topbar-actions > button {
+    order: 2;
+  }
   .topbar-actions .btn-icon,
   #notify-btn {
     width: 32px;
@@ -1267,10 +1276,23 @@ body.widget-mode .widget-quick-panel {
     min-height: 32px;
     padding: 0;
   }
+  #install-btn {
+    padding: 4px 10px;
+    font-size: 12px;
+    min-height: 32px;
+    height: 32px;
+  }
+  .month-switcher {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
   .month-label {
-    min-width: 72px;
-    font-size: 11.5px;
-    padding: 0 2px;
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    padding: 0 6px;
+    white-space: nowrap;
   }
 
   /* Bottom Thumb Navigation Bar on Mobile */
