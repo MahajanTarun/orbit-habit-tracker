@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#09090b" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Orbit — Habit &amp; Task Tracker</title>
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -463,7 +463,8 @@
         <h2 id="gh-auth-title" class="card-title">Sign in to Orbit</h2>
         <p class="card-description">Single-user private tracker locked to <strong>@MahajanTarun</strong>. Sign in with a GitHub token (<code>gist</code> scope) to unlock &amp; sync across devices.</p>
         <form id="gh-auth-form" class="stack-md" style="width:100%;margin-top:8px;">
-          <input type="password" id="gh-token-input" class="input" placeholder="ghp_... or github_pat_..." autocomplete="off" required />
+          <input type="text" name="username" value="MahajanTarun" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" readonly />
+          <input type="password" id="gh-token-input" class="input" placeholder="ghp_... or github_pat_..." autocomplete="current-password" required />
           <p id="gh-auth-error" class="text-xs hidden" style="color:var(--destructive);"></p>
           <button type="submit" id="gh-auth-submit" class="btn btn-primary" style="width:100%;">Verify &amp; Sync with GitHub</button>
         </form>
@@ -488,6 +489,7 @@
         <h2 id="lock-title" class="card-title">Orbit is Locked</h2>
         <p class="card-description">Enter your personal passcode to view or edit your tracker.</p>
         <form id="lock-form" class="stack-md" style="width:100%;margin-top:8px;">
+          <input type="text" name="username" value="MahajanTarun" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" readonly />
           <input type="password" id="lock-passcode-input" class="input" placeholder="Enter passcode" autocomplete="current-password" required />
           <p id="lock-error-msg" class="text-xs hidden" style="color:var(--destructive);"></p>
           <button type="submit" class="btn btn-primary" style="width:100%;">Unlock Orbit</button>

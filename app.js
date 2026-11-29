@@ -1588,13 +1588,14 @@
   function openPasscodeModal() {
     modalTitle.textContent = data.auth?.hash ? 'Change Passcode' : 'Set Personal Passcode';
     modalFields.innerHTML = `
+      <input type="text" name="username" value="MahajanTarun" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" readonly />
       <div class="field-group">
         <label class="field-label">New Passcode (min 4 characters)</label>
-        <input name="passcode" type="password" minlength="4" class="input" required placeholder="Enter new passcode" />
+        <input name="passcode" type="password" minlength="4" autocomplete="new-password" class="input" required placeholder="Enter new passcode" />
       </div>
       <div class="field-group">
         <label class="field-label">Confirm Passcode</label>
-        <input name="confirm" type="password" minlength="4" class="input" required placeholder="Re-enter passcode" />
+        <input name="confirm" type="password" minlength="4" autocomplete="new-password" class="input" required placeholder="Re-enter passcode" />
       </div>
     `;
     modalDeleteBtn.classList.add('hidden');
