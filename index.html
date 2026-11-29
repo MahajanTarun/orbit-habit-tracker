@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Orbit — Habit &amp; Task Tracker</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Navigation Bar (shadcn-inspired) -->
+    <header class="topbar no-print">
+      <div class="topbar-inner">
+        <div class="brand-group">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">Orbit</span>
+            <span id="header-date-badge" class="badge badge-secondary"></span>
+          </div>
+        </div>
+
+        <nav class="tabs-list" role="tablist" aria-label="Views">
+          <button class="tab-trigger active" data-view="sheet" role="tab" aria-selected="true">Tracker</button>
+          <button class="tab-trigger" data-view="clock" role="tab" aria-selected="false">Clock</button>
+          <button class="tab-trigger" data-view="daily" role="tab" aria-selected="false">Daily</button>
+          <button class="tab-trigger" data-view="weekly" role="tab" aria-selected="false">Weekly</button>
+          <button class="tab-trigger" data-view="data" role="tab" aria-selected="false">Data</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <div class="month-switcher" aria-label="Select Month">
+            <button id="prev-month-btn" class="btn btn-ghost btn-icon" title="Previous Month" aria-label="Previous Month">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <span id="current-month-label" class="month-label"></span>
+            <button id="next-month-btn" class="btn btn-ghost btn-icon" title="Next Month" aria-label="Next Month">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+
+          <button id="notify-btn" class="btn btn-outline btn-sm" title="Enable Reminders">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span class="hide-sm" id="notify-btn-label">Alerts</span>
+          </button>
+
+          <button id="print-btn" class="btn btn-outline btn-sm" title="Print Paper Sheet">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+            <span class="hide-sm">Print</span>
+          </button>
+
+          <button id="theme-btn" class="btn btn-ghost btn-icon" title="Toggle Dark Mode" aria-label="Toggle Theme">
+            <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg id="theme-icon-moon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+
+          <button id="install-btn" class="btn btn-primary btn-sm hidden">Install App</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- In-App Toast / Reminder Banner -->
+    <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
+
+    <!-- Main Workspace -->
+    <main class="main-content no-print">
+
+      <!-- VIEW 1: TRACKER SHEET (Circular Habit Tracker + Weekly + Monthly Goals) -->
+      <section id="view-sheet" class="view active">
+        <!-- Compact Live Now/Next Bar -->
+        <div class="card now-strip">
+          <div class="now-strip-left">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="strip-time" class="mono-time">00:00:00</span>
+            <span class="divider-v"></span>
+            <div class="strip-status">
+              <span class="strip-label">NOW:</span>
+              <span id="strip-current-task" class="strip-value">No active task</span>
+            </div>
+            <span class="divider-v hide-sm"></span>
+            <div class="strip-status hide-sm">
+              <span class="strip-label">NEXT:</span>
+              <span id="strip-next-task" class="strip-value muted-text">—</span>
+            </div>
+          </div>
+          <button id="open-clock-btn" class="btn btn-secondary btn-sm">Open Analog Clock</button>
+        </div>
+
+        <div class="sheet-grid">
+          <!-- Left: Circular Habit Tracker -->
+          <div class="card circular-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Habit Tracker</h2>
+                <p class="card-description">Click any cell to mark a habit complete for that day.</p>
+              </div>
+              <div class="card-actions">
+                <button id="add-habit-btn" class="btn btn-primary btn-sm">+ Add Habit</button>
+              </div>
+            </div>
+            <div class="circular-wrapper">
+              <svg id="circular-tracker-svg" viewBox="0 0 760 700" class="circular-svg" role="img" aria-label="Monthly Circular Habit Tracker"></svg>
+            </div>
+            <div id="habit-legend-list" class="habit-pills"></div>
+          </div>
+
+          <!-- Right: Weekly Goals + Monthly Goals + Quick Daily -->
+          <div class="side-stack">
+            <!-- Weekly Goals -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Weekly Goals</h2>
+                  <p class="card-description">Track progress across W1 – W5.</p>
+                </div>
+                <button id="add-weekly-goal-btn" class="btn btn-outline btn-sm">+ Goal</button>
+              </div>
+              <div class="table-wrap">
+                <table class="goals-table" id="weekly-goals-table">
+                  <thead>
+                    <tr>
+                      <th>Goal</th>
+                      <th>W1</th>
+                      <th>W2</th>
+                      <th>W3</th>
+                      <th>W4</th>
+                      <th>W5</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="weekly-goals-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Monthly Goals -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Monthly Goals</h2>
+                  <p class="card-description">Key targets for <span id="monthly-goals-month-name"></span>.</p>
+                </div>
+                <button id="add-monthly-goal-btn" class="btn btn-outline btn-sm">+ Goal</button>
+              </div>
+              <div id="monthly-goals-list" class="goals-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: FULL-SIZE LIVE ANALOG CLOCK -->
+      <section id="view-clock" class="view">
+        <div id="clock-stage" class="clock-stage">
+          <div class="card clock-hero-card">
+            <div class="clock-toolbar">
+              <div>
+                <h2 class="card-title">Live Schedule Clock</h2>
+                <p id="clock-digital-date" class="card-description"></p>
+              </div>
+              <div class="clock-toolbar-actions">
+                <div class="tabs-list clock-mode-tabs" role="group" aria-label="Clock Dial View Mode">
+                  <button type="button" class="tab-trigger active" data-clock-mode="live">Live</button>
+                  <button type="button" class="tab-trigger" data-clock-mode="am">AM</button>
+                  <button type="button" class="tab-trigger" data-clock-mode="pm">PM</button>
+                  <button type="button" class="tab-trigger" data-clock-mode="all">All Day</button>
+                </div>
+                <span id="clock-digital-time" class="mono-time large-digital"></span>
+                <button id="clock-fullscreen-btn" class="btn btn-outline btn-sm" title="Toggle Fullscreen">Fullscreen</button>
+              </div>
+            </div>
+
+            <div class="clock-layout">
+              <div class="analog-clock-box">
+                <svg id="analog-clock-svg" viewBox="0 0 440 440" class="analog-clock-svg" role="img" aria-label="Live Analog Clock with Schedule"></svg>
+                <div class="clock-dial-footer">
+                  <div class="clock-legend">
+                    <span class="legend-item"><span class="legend-dot legend-habit"></span>Habit</span>
+                    <span class="legend-item"><span class="legend-dot legend-task"></span>Task</span>
+                    <span class="legend-item"><span class="legend-dot legend-now"></span>Active Now</span>
+                  </div>
+                  <p id="clock-dial-inspector" class="text-xs muted-text">Tap any arc on the dial to inspect</p>
+                </div>
+              </div>
+
+              <div class="clock-info-panel">
+                <div class="status-card status-now">
+                  <div class="status-card-header">
+                    <div class="badge-group">
+                      <span class="badge badge-primary">CURRENT</span>
+                      <span id="clock-now-kind" class="badge hidden"></span>
+                    </div>
+                    <span id="clock-now-remaining" class="muted-text text-xs"></span>
+                  </div>
+                  <h3 id="clock-now-title" class="status-title">Free Time</h3>
+                  <p id="clock-now-time" class="status-meta">No scheduled task or habit right now</p>
+                  <div class="progress-track">
+                    <div id="clock-now-progress" class="progress-fill" style="width: 0%"></div>
+                  </div>
+                  <div class="status-actions">
+                    <button id="clock-now-complete-btn" class="btn btn-primary btn-sm hidden">Mark Completed</button>
+                  </div>
+                </div>
+
+                <div class="status-card status-next">
+                  <div class="status-card-header">
+                    <div class="badge-group">
+                      <span class="badge badge-secondary">UP NEXT</span>
+                      <span id="clock-next-kind" class="badge hidden"></span>
+                    </div>
+                    <span id="clock-next-countdown" class="muted-text text-xs"></span>
+                  </div>
+                  <h3 id="clock-next-title" class="status-title">Nothing scheduled</h3>
+                  <p id="clock-next-time" class="status-meta">Add a task or habit time to see it here</p>
+                </div>
+
+                <div class="clock-upcoming-box">
+                  <h4 class="section-subtitle">Today's Schedule</h4>
+                  <div id="clock-timeline-list" class="mini-timeline"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: DAILY SCHEDULE & TASKS -->
+      <section id="view-daily" class="view">
+        <div class="daily-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Daily Schedule</h2>
+                <p class="card-description">Time-blocked tasks &amp; scheduled habits for <span id="daily-date-label"></span>.</p>
+              </div>
+              <div class="card-actions">
+                <button id="daily-prev-btn" class="btn btn-outline btn-sm">Prev</button>
+                <button id="daily-today-btn" class="btn btn-secondary btn-sm">Today</button>
+                <button id="daily-next-btn" class="btn btn-outline btn-sm">Next</button>
+              </div>
+            </div>
+
+            <form id="add-task-form" class="inline-form">
+              <input type="text" id="task-title-input" class="input" placeholder="New task (e.g., Deep Work, Review PRs)" required />
+              <input type="time" id="task-time-input" class="input input-time" value="09:00" required />
+              <input type="number" id="task-duration-input" class="input input-num" min="5" max="480" step="5" value="30" title="Duration (minutes)" />
+              <label class="checkbox-inline" title="Send reminder notification">
+                <input type="checkbox" id="task-reminder-input" checked />
+                <span>Alert</span>
+              </label>
+              <button type="submit" class="btn btn-primary">Add Task</button>
+            </form>
+
+            <div id="daily-schedule-list" class="schedule-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: WEEKLY PLANNER -->
+      <section id="view-weekly" class="view">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Weekly Overview</h2>
+              <p class="card-description" id="weekly-range-label"></p>
+            </div>
+            <div class="card-actions">
+              <button id="week-prev-btn" class="btn btn-outline btn-sm">Prev Week</button>
+              <button id="week-this-btn" class="btn btn-secondary btn-sm">This Week</button>
+              <button id="week-next-btn" class="btn btn-outline btn-sm">Next Week</button>
+            </div>
+          </div>
+          <div id="weekly-days-grid" class="weekly-days-grid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: DATA & SETTINGS -->
+      <section id="view-data" class="view">
+        <div class="data-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">JSON Storage &amp; Backup</h2>
+                <p class="card-description">All data lives locally on your device in a single JSON store. Zero cloud, zero tracking.</p>
+              </div>
+            </div>
+            <div class="card-body stack-md">
+              <div class="storage-stat">
+                <span class="muted-text">Local Storage Used</span>
+                <strong id="storage-size-label">0 KB</strong>
+              </div>
+              <div class="btn-row">
+                <button id="export-json-btn" class="btn btn-primary">Export JSON Backup</button>
+                <label class="btn btn-outline file-btn">
+                  Import JSON
+                  <input type="file" id="import-json-input" accept="application/json,.json" hidden />
+                </label>
+              </div>
+              <div class="btn-row">
+                <button id="load-sample-btn" class="btn btn-secondary btn-sm">Load Sample Data</button>
+                <button id="clear-data-btn" class="btn btn-destructive btn-sm">Clear All Data</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Reminders &amp; Print Options</h2>
+                <p class="card-description">Configure alerts, sound chimes, and paper printouts.</p>
+              </div>
+            </div>
+            <div class="card-body stack-md">
+              <label class="setting-row">
+                <div>
+                  <strong>Browser Notifications</strong>
+                  <p class="text-xs muted-text">Alert when a scheduled task or habit starts.</p>
+                </div>
+                <input type="checkbox" id="setting-notifications" class="switch-checkbox" />
+              </label>
+              <label class="setting-row">
+                <div>
+                  <strong>Gentle Chime Sound</strong>
+                  <p class="text-xs muted-text">Play a soft Web Audio tone with reminders.</p>
+                </div>
+                <input type="checkbox" id="setting-sound" class="switch-checkbox" />
+              </label>
+              <label class="setting-row">
+                <div>
+                  <strong>Print Blank Paper Template</strong>
+                  <p class="text-xs muted-text">Print empty circles &amp; checkboxes for pen-and-paper tracking.</p>
+                </div>
+                <input type="checkbox" id="setting-print-blank" class="switch-checkbox" />
+              </label>
+              <div class="btn-row">
+                <button id="test-notify-btn" class="btn btn-outline btn-sm">Send Test Reminder</button>
+                <button id="print-now-btn" class="btn btn-primary btn-sm">Print Tracker Sheet</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Reusable Modal Dialog for Adding/Editing Habits & Goals -->
+    <div id="modal-backdrop" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="modal-title" class="card-title">Edit Item</h3>
+          <button id="modal-close-btn" class="btn btn-ghost btn-icon" aria-label="Close">✕</button>
+        </div>
+        <form id="modal-form" class="stack-md">
+          <div id="modal-fields" class="stack-md"></div>
+          <div class="modal-footer">
+            <button type="button" id="modal-delete-btn" class="btn btn-destructive btn-sm hidden">Delete</button>
+            <div class="modal-footer-right">
+              <button type="button" id="modal-cancel-btn" class="btn btn-outline btn-sm">Cancel</button>
+              <button type="submit" class="btn btn-primary btn-sm">Save</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- PRINT-ONLY PAPER TRACKER SHEET (Inspired by Image 1) -->
+    <section id="print-sheet" class="print-only" aria-hidden="true"></section>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
