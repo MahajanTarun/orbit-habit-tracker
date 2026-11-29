@@ -2,6 +2,10 @@
   'use strict';
 
   const STORAGE_KEY = 'orbit_tracker_v1';
+  const GH_AUTH_KEY = 'orbit_gh_auth_v1';
+  const OWNER_GITHUB_LOGIN = 'mahajantarun';
+  const GIST_FILENAME = 'orbit-tracker-data.json';
+  const GIST_DESC = 'Orbit Habit & Task Tracker Data';
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const MONTH_NAMES = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -137,10 +141,11 @@
     return `<span class="badge badge-task" title="Scheduled Task">${compact ? 'T' : '✓ Task'}</span>`;
   }
 
-  function saveState() {
+  function saveState(skipSync = false) {
     const json = JSON.stringify(data);
     localStorage.setItem(STORAGE_KEY, json);
     updateStorageStats(json.length);
+    if (!skipSync) scheduleGistSync();
   }
 
   function updateStorageStats(byteLen) {
@@ -1566,6 +1571,193 @@
     }
   }
 
+  // GitHub Owner Auth & Private Gist Sync
+  let ghSyncTimer = null;
+
+  function loadGhAuth() {
+    try {
+      const raw = localStorage.getItem(GH_AUTH_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveGhAuth(authObj) {
+    if (!authObj) {
+      localStorage.removeItem(GH_AUTH_KEY);
+    } else {
+      localStorage.setItem(GH_AUTH_KEY, JSON.stringify(authObj));
+    }
+    renderGhSyncUI();
+  }
+
+  function setSyncBadge(text, badgeClass = 'badge-secondary') {
+    const el = document.getElementById('gh-sync-badge');
+    if (el) {
+      el.textContent = text;
+      el.className = `badge ${badgeClass} hide-sm`;
+    }
+  }
+
+  function renderGhSyncUI() {
+    const auth = loadGhAuth();
+    const accBadge = document.getElementById('gh-account-badge');
+    const gistEl = document.getElementById('gh-gist-status');
+    if (accBadge) {
+      accBadge.textContent = auth?.login ? `@${auth.login}` : 'Signed Out';
+      accBadge.className = `badge ${auth?.login ? 'badge-success' : 'badge-secondary'}`;
+    }
+    if (gistEl) {
+      gistEl.textContent = auth?.gistId ? `Connected (${auth.gistId.slice(0, 8)}…)` : 'Not connected';
+    }
+    if (!auth?.token) {
+      setSyncBadge('Locked', 'badge-secondary');
+    }
+  }
+
+  async function ghFetch(path, token, opts = {}) {
+    const res = await fetch(`https://api.github.com${path}`, {
+      ...opts,
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(opts.headers || {})
+      }
+    });
+    if (!res.ok) {
+      const msg = await res.text().catch(() => res.statusText);
+      throw new Error(`GitHub API ${res.status}: ${msg}`);
+    }
+    return res.json();
+  }
+
+  async function verifyAndInitGitHub(token) {
+    const user = await ghFetch('/user', token);
+    if (!user?.login || user.login.toLowerCase() !== OWNER_GITHUB_LOGIN) {
+      throw new Error(`Access denied: locked to @${OWNER_GITHUB_LOGIN} (got @${user?.login || 'unknown'}).`);
+    }
+
+    // Find existing private Orbit Gist
+    const gists = await ghFetch('/gists?per_page=50', token);
+    let target = gists.find((g) => !g.public && g.files && g.files[GIST_FILENAME]);
+
+    if (!target) {
+      target = await ghFetch('/gists', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          description: GIST_DESC,
+          public: false,
+          files: {
+            [GIST_FILENAME]: { content: JSON.stringify(data, null, 2) }
+          }
+        })
+      });
+    } else {
+      const fullGist = await ghFetch(`/gists/${target.id}`, token);
+      const fileContent = fullGist.files?.[GIST_FILENAME]?.content;
+      if (fileContent) {
+        const remote = JSON.parse(fileContent);
+        if (remote && typeof remote === 'object') {
+          data = {
+            dailyHabits: Array.isArray(remote.dailyHabits) ? remote.dailyHabits : [],
+            dailyTasks: Array.isArray(remote.dailyTasks) ? remote.dailyTasks : [],
+            weeklyGoals: Array.isArray(remote.weeklyGoals) ? remote.weeklyGoals : [],
+            monthlyGoals: Array.isArray(remote.monthlyGoals) ? remote.monthlyGoals : [],
+            settings: { ...data.settings, ...(remote.settings || {}) },
+            auth: data.auth
+          };
+          saveState(true);
+        }
+      }
+    }
+
+    saveGhAuth({ token, login: user.login, gistId: target.id });
+    setSyncBadge('Synced', 'badge-success');
+    applyTheme();
+    renderAll();
+    renderSecurityUI();
+  }
+
+  async function pullFromGist(silent = true) {
+    const auth = loadGhAuth();
+    if (!auth?.token || !auth?.gistId) return;
+    if (!navigator.onLine) {
+      setSyncBadge('Offline', 'badge-warning');
+      return;
+    }
+    try {
+      setSyncBadge('Syncing…', 'badge-secondary');
+      const fullGist = await ghFetch(`/gists/${auth.gistId}`, auth.token);
+      const fileContent = fullGist.files?.[GIST_FILENAME]?.content;
+      if (fileContent) {
+        const remote = JSON.parse(fileContent);
+        if (remote && typeof remote === 'object') {
+          data = {
+            dailyHabits: Array.isArray(remote.dailyHabits) ? remote.dailyHabits : [],
+            dailyTasks: Array.isArray(remote.dailyTasks) ? remote.dailyTasks : [],
+            weeklyGoals: Array.isArray(remote.weeklyGoals) ? remote.weeklyGoals : [],
+            monthlyGoals: Array.isArray(remote.monthlyGoals) ? remote.monthlyGoals : [],
+            settings: { ...data.settings, ...(remote.settings || {}) },
+            auth: data.auth
+          };
+          saveState(true);
+          applyTheme();
+          renderAll();
+        }
+      }
+      setSyncBadge('Synced', 'badge-success');
+      if (!silent) showToast('Synced with private GitHub Gist.');
+    } catch {
+      setSyncBadge('Sync Error', 'badge-warning');
+      if (!silent) showToast('Could not sync with GitHub Gist.');
+    }
+  }
+
+  async function pushToGist() {
+    const auth = loadGhAuth();
+    if (!auth?.token || !auth?.gistId) return;
+    if (!navigator.onLine) {
+      setSyncBadge('Offline', 'badge-warning');
+      return;
+    }
+    try {
+      setSyncBadge('Syncing…', 'badge-secondary');
+      const syncPayload = { ...data, auth: undefined };
+      await ghFetch(`/gists/${auth.gistId}`, auth.token, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          files: {
+            [GIST_FILENAME]: { content: JSON.stringify(syncPayload, null, 2) }
+          }
+        })
+      });
+      setSyncBadge('Synced', 'badge-success');
+    } catch {
+      setSyncBadge('Sync Error', 'badge-warning');
+    }
+  }
+
+  function scheduleGistSync() {
+    const auth = loadGhAuth();
+    if (!auth?.token || !auth?.gistId) return;
+    clearTimeout(ghSyncTimer);
+    ghSyncTimer = setTimeout(pushToGist, 1400);
+  }
+
+  function requireGitHubLogin() {
+    const auth = loadGhAuth();
+    const screen = document.getElementById('gh-auth-screen');
+    if (!auth?.token) {
+      screen.classList.remove('hidden');
+      setTimeout(() => document.getElementById('gh-token-input')?.focus(), 50);
+      return false;
+    }
+    screen.classList.add('hidden');
+    return true;
+  }
+
   // Register Service Worker
   if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -1576,9 +1768,52 @@
   initAnalogClockFace();
   bindEvents();
   applyUrlParams();
-  saveState();
+  saveState(true);
   renderAll();
   renderSecurityUI();
+  renderGhSyncUI();
+
+  // GitHub Auth & Sync Event Bindings
+  document.getElementById('gh-auth-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const tokenInput = document.getElementById('gh-token-input');
+    const errEl = document.getElementById('gh-auth-error');
+    const submitBtn = document.getElementById('gh-auth-submit');
+    const token = tokenInput.value.trim();
+    if (!token) return;
+
+    errEl.classList.add('hidden');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Verifying…';
+    try {
+      await verifyAndInitGitHub(token);
+      tokenInput.value = '';
+      document.getElementById('gh-auth-screen').classList.add('hidden');
+      showToast('Signed in & synced with private GitHub Gist!');
+    } catch (err) {
+      errEl.textContent = err.message || 'Authentication failed.';
+      errEl.classList.remove('hidden');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Verify & Sync with GitHub';
+    }
+  });
+
+  document.getElementById('gh-sync-now-btn').addEventListener('click', async () => {
+    await pushToGist();
+    await pullFromGist(false);
+  });
+
+  document.getElementById('gh-signout-btn').addEventListener('click', () => {
+    if (!confirm('Sign out of GitHub on this device?')) return;
+    saveGhAuth(null);
+    requireGitHubLogin();
+    showToast('Signed out.');
+  });
+
+  if (requireGitHubLogin()) {
+    pullFromGist(true);
+  }
   if (data.auth && data.auth.enabled && data.auth.hash) {
     lockApp();
   }

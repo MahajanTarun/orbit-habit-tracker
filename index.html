@@ -69,6 +69,8 @@
             <svg id="theme-icon-moon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
           </button>
 
+          <span id="gh-sync-badge" class="badge badge-secondary hide-sm" title="GitHub Private Gist Sync">Local</span>
+
           <button id="lock-app-btn" class="btn btn-ghost btn-icon hidden" title="Lock Orbit" aria-label="Lock Orbit">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           </button>
@@ -360,6 +362,26 @@
           <div class="card">
             <div class="card-header">
               <div>
+                <h2 class="card-title">GitHub Account &amp; Private Gist Sync</h2>
+                <p class="card-description">Locked to <strong id="gh-owner-name">@MahajanTarun</strong>. Data syncs automatically via a private GitHub Gist.</p>
+              </div>
+              <span id="gh-account-badge" class="badge badge-secondary">Signed Out</span>
+            </div>
+            <div class="card-body stack-md">
+              <div class="storage-stat">
+                <span class="muted-text">Private Gist</span>
+                <strong id="gh-gist-status">Not connected</strong>
+              </div>
+              <div class="btn-row">
+                <button id="gh-sync-now-btn" class="btn btn-primary btn-sm">Sync Now</button>
+                <button id="gh-signout-btn" class="btn btn-destructive btn-sm">Sign Out</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
                 <h2 class="card-title">Security &amp; App Lock</h2>
                 <p class="card-description">Protect your personal tracker with a local passcode (SHA-256 hashed on-device).</p>
               </div>
@@ -405,6 +427,31 @@
     <div id="widget-exit-bar" class="widget-exit-bar hidden no-print">
       <span class="brand-name" style="font-size:13px;">Orbit Widget</span>
       <a href="./" class="btn btn-ghost btn-sm">Open Full App</a>
+    </div>
+
+    <!-- GitHub Owner Sign-In Gate -->
+    <div id="gh-auth-screen" class="lock-screen hidden no-print" role="dialog" aria-modal="true" aria-labelledby="gh-auth-title">
+      <div class="lock-card">
+        <div class="brand-logo lock-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" opacity="0.35"/>
+            <path d="M12 3a9 9 0 1 1-7.4 3.9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="4.6" cy="6.9" r="2" fill="#38bdf8"/>
+            <path d="M12 7.5V12l2.8 1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h2 id="gh-auth-title" class="card-title">Sign in to Orbit</h2>
+        <p class="card-description">Single-user private tracker locked to <strong>@MahajanTarun</strong>. Sign in with a GitHub token (<code>gist</code> scope) to unlock &amp; sync across devices.</p>
+        <form id="gh-auth-form" class="stack-md" style="width:100%;margin-top:8px;">
+          <input type="password" id="gh-token-input" class="input" placeholder="ghp_... or github_pat_..." autocomplete="off" required />
+          <p id="gh-auth-error" class="text-xs hidden" style="color:var(--destructive);"></p>
+          <button type="submit" id="gh-auth-submit" class="btn btn-primary" style="width:100%;">Verify &amp; Sync with GitHub</button>
+        </form>
+        <a href="https://github.com/settings/tokens/new?scopes=gist&description=Orbit%20Habit%20Tracker" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="width:100%;margin-top:4px;text-decoration:none;">
+          Create GitHub Token (gist scope)
+        </a>
+        <p class="text-xs muted-text" style="margin-top:4px;">Your token stays only on this device and talks directly to <code>api.github.com</code>.</p>
+      </div>
     </div>
 
     <!-- Passcode Lock Screen Overlay -->
