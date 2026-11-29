@@ -103,13 +103,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-
-/* Desktop: tabs sit below the brand+actions row inside topbar */
-.topbar > .tabs-list {
-  max-width: 1360px;
-  margin: 0 auto;
-  padding: 0 16px 8px;
+  flex-wrap: wrap;
 }
 
 .brand-group {
@@ -1248,6 +1242,7 @@ body.widget-mode .widget-quick-panel {
 @media (max-width: 640px) {
   .hide-sm { display: none !important; }
 
+  /* Disable backdrop-filter on mobile topbar so it does not trap position:fixed .tabs-list */
   .topbar {
     background: var(--background);
     backdrop-filter: none;
@@ -1259,67 +1254,33 @@ body.widget-mode .widget-quick-panel {
     gap: 6px;
     flex-wrap: nowrap;
   }
-
-  /* Brand shrinks so actions always stay visible */
-  .brand-group {
-    gap: 7px;
-    flex-shrink: 1;
-    min-width: 0;
-  }
-  .brand-logo { width: 28px; height: 28px; flex-shrink: 0; }
-  .brand-text { overflow: hidden; }
-  .brand-name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .brand-sub { display: none; }
+  .brand-group { gap: 7px; }
+  .brand-logo { width: 28px; height: 28px; }
+  .brand-name { font-size: 15px; }
   #header-date-badge { display: none; }
-
-  /* Actions row: never shrink, never wrap off-screen */
-  .topbar-actions {
-    gap: 4px;
-    flex-shrink: 0;
-  }
   #print-btn { display: none; }
+  .topbar-actions { gap: 4px; }
+  .topbar-actions .btn-icon,
   #notify-btn {
     width: 32px;
     height: 32px;
     min-height: 32px;
     padding: 0;
   }
-  #notify-btn .hide-sm { display: none !important; }
-  .topbar-actions .btn-icon {
-    width: 32px;
-    height: 32px;
-    min-height: 32px;
-    padding: 0;
-  }
-  .month-switcher {
-    padding: 1px;
-  }
-  .month-switcher .btn-icon {
-    width: 28px;
-    height: 28px;
-    min-height: 28px;
-  }
   .month-label {
-    min-width: 62px;
-    font-size: 11px;
-    padding: 0 1px;
-  }
-
-  /* Hide desktop tabs row; the same .tabs-list becomes fixed bottom bar */
-  .topbar > .tabs-list {
-    padding: 0;
+    min-width: 72px;
+    font-size: 11.5px;
+    padding: 0 2px;
   }
 
   /* Bottom Thumb Navigation Bar on Mobile */
   .tabs-list {
-    /* Pull completely out of topbar flex flow */
     position: fixed;
     bottom: 0;
     left: 0;
     right: 0;
     z-index: 50;
     width: 100%;
-    max-width: 100%;
     border-radius: 0;
     border-top: 1px solid var(--border);
     background: color-mix(in srgb, var(--background) 96%, transparent);
