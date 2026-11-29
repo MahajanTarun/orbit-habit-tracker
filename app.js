@@ -1175,12 +1175,57 @@
     }
   }
 
+  function renderWidgetPanel() {
+    const list = document.getElementById('widget-habits-list');
+    const badge = document.getElementById('widget-progress-badge');
+    const timeInput = document.getElementById('widget-task-time');
+    if (!list) return;
+
+    const now = new Date();
+    const today = toISODate(now);
+    if (timeInput && !timeInput.value) {
+      timeInput.value = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    }
+
+    list.innerHTML = '';
+    let doneCount = 0;
+    data.dailyHabits.forEach((h) => {
+      const isDone = !!(h.checks && h.checks[today]);
+      if (isDone) doneCount++;
+      const row = document.createElement('div');
+      row.className = `widget-habit-row ${isDone ? 'done' : ''}`;
+      const label = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = isDone;
+      cb.addEventListener('change', () => {
+        if (!h.checks) h.checks = {};
+        h.checks[today] = cb.checked;
+        saveState();
+        renderAll();
+      });
+      const span = document.createElement('span');
+      span.textContent = h.title;
+      label.append(cb, span);
+      const tSpan = document.createElement('span');
+      tSpan.className = 'muted-text text-xs';
+      tSpan.textContent = h.time || '';
+      row.append(label, tSpan);
+      list.appendChild(row);
+    });
+
+    if (badge) {
+      badge.textContent = `${doneCount}/${data.dailyHabits.length} done`;
+    }
+  }
+
   function renderAll() {
     renderHeader();
     renderSheetView();
     renderDailyView();
     renderWeeklyView();
     renderDataSettings();
+    renderWidgetPanel();
     updateClockTick();
   }
 
@@ -1433,6 +1478,26 @@
     // Cross-Platform Widget
     document.getElementById('open-widget-btn').addEventListener('click', launchWidgetPopup);
     document.getElementById('launch-widget-btn').addEventListener('click', launchWidgetPopup);
+    document.getElementById('widget-theme-btn').addEventListener('click', () => {
+      data.settings.theme = data.settings.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applyTheme();
+      renderSheetView();
+    });
+    document.getElementById('widget-quick-add-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const titleEl = document.getElementById('widget-task-title');
+      const timeEl = document.getElementById('widget-task-time');
+      const title = titleEl.value.trim();
+      const time = timeEl.value || '09:00';
+      if (!title) return;
+      const today = toISODate(new Date());
+      notifyIfOverlapping(title, time, 30, today, null);
+      data.dailyTasks.push({ id: uid(), date: today, title, time, durationMin: 30, reminder: true, done: false });
+      titleEl.value = '';
+      saveState();
+      renderAll();
+    });
     document.getElementById('copy-widget-url-btn').addEventListener('click', async () => {
       const widgetUrl = new URL('./?widget=1', location.href).href;
       try {
@@ -1547,9 +1612,26 @@
     modalBackdrop.classList.remove('hidden');
   }
 
-  function launchWidgetPopup() {
+  async function launchWidgetPopup() {
     const url = './?widget=1';
-    const popup = window.open(url, 'orbit_widget', 'width=410,height=540,menubar=no,toolbar=no,location=no,status=no');
+    if ('documentPictureInPicture' in window) {
+      try {
+        const pipWin = await window.documentPictureInPicture.requestWindow({
+          width: 410,
+          height: 600
+        });
+        pipWin.document.body.style.margin = '0';
+        pipWin.document.body.style.height = '100vh';
+        const frame = pipWin.document.createElement('iframe');
+        frame.src = url;
+        frame.style.border = 'none';
+        frame.style.width = '100%';
+        frame.style.height = '100%';
+        pipWin.document.body.appendChild(frame);
+        return;
+      } catch { /* fall back to window.open */ }
+    }
+    const popup = window.open(url, 'orbit_widget', 'width=410,height=600,menubar=no,toolbar=no,location=no,status=no');
     if (!popup) {
       location.href = url;
     }
@@ -1597,6 +1679,11 @@
     if (el) {
       el.textContent = text;
       el.className = `badge ${badgeClass} hide-sm`;
+    }
+    const pill = document.getElementById('widget-sync-pill');
+    if (pill) {
+      pill.textContent = text;
+      pill.className = `badge ${badgeClass}`;
     }
   }
 

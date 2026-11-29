@@ -239,6 +239,20 @@
                   <h4 class="section-subtitle">Today's Schedule</h4>
                   <div id="clock-timeline-list" class="mini-timeline"></div>
                 </div>
+
+                <!-- Widget-only Quick Habits & Quick Add -->
+                <div id="widget-quick-panel" class="widget-quick-panel">
+                  <div class="widget-section-head">
+                    <h4 class="section-subtitle" style="margin-bottom:0;">Today's Habits</h4>
+                    <span id="widget-progress-badge" class="badge badge-secondary">0/0</span>
+                  </div>
+                  <div id="widget-habits-list" class="widget-habits-list"></div>
+                  <form id="widget-quick-add-form" class="widget-quick-add">
+                    <input type="text" id="widget-task-title" class="input" placeholder="Quick task..." required />
+                    <input type="time" id="widget-task-time" class="input input-time" required />
+                    <button type="submit" class="btn btn-primary btn-sm">+</button>
+                  </form>
+                </div>
               </div>
             </div>
           </div>
@@ -425,8 +439,14 @@
 
     <!-- Widget Mode Top Strip (only visible when ?widget=1) -->
     <div id="widget-exit-bar" class="widget-exit-bar hidden no-print">
-      <span class="brand-name" style="font-size:13px;">Orbit Widget</span>
-      <a href="./" class="btn btn-ghost btn-sm">Open Full App</a>
+      <div class="badge-group">
+        <span class="brand-name" style="font-size:13px;">Orbit Widget</span>
+        <span id="widget-sync-pill" class="badge badge-secondary">Local</span>
+      </div>
+      <div class="badge-group">
+        <button id="widget-theme-btn" class="btn btn-ghost btn-icon" title="Toggle Theme" aria-label="Toggle Theme">◐</button>
+        <a href="./" class="btn btn-ghost btn-sm">Full App</a>
+      </div>
     </div>
 
     <!-- GitHub Owner Sign-In Gate -->
