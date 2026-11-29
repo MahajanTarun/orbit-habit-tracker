@@ -372,7 +372,42 @@
       }
     }
     items.sort((a, b) => a.startMin - b.startMin);
+    annotateOverlaps(items);
     return items;
+  }
+
+  function annotateOverlaps(items) {
+    items.forEach((item) => {
+      item.hasOverlap = false;
+      item.overlapsWith = [];
+    });
+    for (let i = 0; i < items.length; i++) {
+      const a = items[i];
+      const aEnd = a.startMin + a.durationMin;
+      for (let j = i + 1; j < items.length; j++) {
+        const b = items[j];
+        const bEnd = b.startMin + b.durationMin;
+        if (a.startMin < bEnd && b.startMin < aEnd) {
+          a.hasOverlap = true;
+          b.hasOverlap = true;
+          a.overlapsWith.push(b.title);
+          b.overlapsWith.push(a.title);
+        }
+      }
+    }
+    return items;
+  }
+
+  function notifyIfOverlapping(title, time, durationMin, dateStr, excludeId = null) {
+    const startMin = parseTimeToMinutes(time);
+    if (startMin === null) return;
+    const endMin = startMin + (Number(durationMin) || 30);
+    const existing = getScheduleForDate(dateStr).filter((x) => x.id !== excludeId);
+    const conflicts = existing.filter((x) => startMin < (x.startMin + x.durationMin) && x.startMin < endMin);
+    if (conflicts.length > 0) {
+      const names = conflicts.map((c) => `"${c.title}" (${formatMinutes(c.startMin)})`).join(', ');
+      triggerNotification('Time Overlap Detected', `"${title}" overlaps with ${names}`);
+    }
   }
 
   function getCurrentAndNext(now = new Date()) {
@@ -593,7 +628,7 @@
     if (!arcGroup) return;
     arcGroup.innerHTML = '';
 
-    const drawArc = (item, arcR, strokeW, color, opacity) => {
+    const drawArc = (item, arcR, strokeW, color, opacity, isNow = false) => {
       const dur = Math.max(10, Math.min(item.durationMin, 360));
       const sDeg = ((item.startMin % 720) / 720) * 360 - 90;
       const eDeg = (((item.startMin + dur) % 720) / 720) * 360 - 90;
@@ -608,21 +643,23 @@
       const path = createSvgEl('path', {
         d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${arcR} ${arcR} 0 ${sweep} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`,
         fill: 'none',
-        stroke: color,
+        stroke: item.hasOverlap && !isNow ? '#d97706' : color,
         'stroke-width': strokeW,
         'stroke-linecap': 'round',
+        ...(item.hasOverlap ? { 'stroke-dasharray': '6 4' } : {}),
         opacity,
         class: 'dial-arc'
       });
       const kindStr = item.kind === 'habit' ? 'Habit' : 'Task';
       const timeRange = `${formatMinutes(item.startMin)} – ${formatMinutes(item.startMin + item.durationMin)}`;
+      const overlapNote = item.hasOverlap ? ` · ⚠ Overlaps with ${item.overlapsWith.join(', ')}` : '';
       const tip = createSvgEl('title');
-      tip.textContent = `${kindStr}: ${item.title} (${timeRange})`;
+      tip.textContent = `${kindStr}: ${item.title} (${timeRange})${overlapNote}`;
       path.appendChild(tip);
 
       const inspect = () => {
         if (inspector) {
-          inspector.textContent = `${kindStr.toUpperCase()} · ${item.title} (${timeRange})${item.done ? ' · Done' : ''}`;
+          inspector.textContent = `${kindStr.toUpperCase()} · ${item.title} (${timeRange})${item.done ? ' · Done' : ''}${overlapNote}`;
         }
       };
       path.addEventListener('mouseenter', inspect);
@@ -650,7 +687,7 @@
       const color = isNow ? '#16a34a' : (item.kind === 'habit' ? '#7c3aed' : '#2563eb');
       const arcR = ui.clockMode === 'all' ? (item.startMin < 720 ? 185 : 171) : 183;
       const opacity = item.done ? 0.3 : (isNow ? 0.95 : 0.72);
-      drawArc(item, arcR, ui.clockMode === 'all' ? 6 : 8, color, opacity);
+      drawArc(item, arcR, ui.clockMode === 'all' ? 6 : 8, color, opacity, isNow);
     });
 
     if (inspector) {
@@ -670,8 +707,9 @@
     for (const item of items) {
       const div = document.createElement('div');
       const isNow = current && current.id === item.id;
-      div.className = `mini-timeline-item ${item.done ? 'is-done' : ''} ${isNow ? 'is-now' : ''}`;
-      div.innerHTML = `<span class="badge-group">${kindBadgeHtml(item.kind, true)}<span>${escapeHtml(item.title)}</span></span><span class="muted-text">${formatMinutes(item.startMin)}</span>`;
+      div.className = `mini-timeline-item ${item.done ? 'is-done' : ''} ${isNow ? 'is-now' : ''} ${item.hasOverlap ? 'has-overlap' : ''}`;
+      const overlapBadge = item.hasOverlap ? '<span class="badge badge-warning" title="Time overlap">⚠</span>' : '';
+      div.innerHTML = `<span class="badge-group">${kindBadgeHtml(item.kind, true)}${overlapBadge}<span>${escapeHtml(item.title)}</span></span><span class="muted-text">${formatMinutes(item.startMin)}</span>`;
       timelineEl.appendChild(div);
     }
   }
@@ -815,9 +853,16 @@
       list.innerHTML = '<p class="muted-text">No tasks or scheduled habits for this day.</p>';
       return;
     }
+    const overlapping = items.filter((x) => x.hasOverlap);
+    if (overlapping.length > 0) {
+      const banner = document.createElement('div');
+      banner.className = 'overlap-banner';
+      banner.innerHTML = `<strong>⚠ Time Overlap Detected:</strong> ${overlapping.map((x) => escapeHtml(x.title)).join(', ')} share overlapping time slots.`;
+      list.appendChild(banner);
+    }
     items.forEach((item) => {
       const row = document.createElement('div');
-      row.className = `schedule-item ${item.done ? 'done' : ''}`;
+      row.className = `schedule-item ${item.done ? 'done' : ''} ${item.hasOverlap ? 'has-overlap' : ''}`;
 
       const left = document.createElement('div');
       left.className = 'schedule-item-left';
@@ -826,9 +871,12 @@
       cb.checked = item.done;
       cb.addEventListener('change', () => toggleScheduleItem(item, ui.dailyDate));
 
+      const overlapTag = item.hasOverlap
+        ? ` <span class="badge badge-warning" title="Overlaps with ${escapeHtml(item.overlapsWith.join(', '))}">⚠ Overlap</span>`
+        : '';
       const info = document.createElement('div');
       info.innerHTML = `<div class="schedule-title">${escapeHtml(item.title)}</div>
-        <div class="schedule-time">${formatMinutes(item.startMin)} – ${formatMinutes(item.startMin + item.durationMin)} · ${kindBadgeHtml(item.kind)}</div>`;
+        <div class="schedule-time">${formatMinutes(item.startMin)} – ${formatMinutes(item.startMin + item.durationMin)} · ${kindBadgeHtml(item.kind)}${overlapTag}</div>`;
 
       left.append(cb, info);
       row.appendChild(left);
@@ -877,8 +925,9 @@
 
       items.forEach((item) => {
         const chip = document.createElement('div');
-        chip.className = `week-task-chip ${item.kind === 'habit' ? 'is-habit' : 'is-task'} ${item.done ? 'done' : ''}`;
-        chip.innerHTML = `<span>${item.time} · ${escapeHtml(item.title)}</span>${kindBadgeHtml(item.kind, true)}`;
+        chip.className = `week-task-chip ${item.kind === 'habit' ? 'is-habit' : 'is-task'} ${item.done ? 'done' : ''} ${item.hasOverlap ? 'has-overlap' : ''}`;
+        const warn = item.hasOverlap ? '<span title="Time overlap">⚠</span>' : '';
+        chip.innerHTML = `<span>${warn} ${item.time} · ${escapeHtml(item.title)}</span>${kindBadgeHtml(item.kind, true)}`;
         chip.style.cursor = 'pointer';
         chip.addEventListener('click', () => toggleScheduleItem(item, dStr));
         col.appendChild(chip);
@@ -1022,10 +1071,12 @@
         reminder: fd.get('reminder') === 'on'
       };
       if (!payload.title) return;
+      let targetId = existing ? existing.id : uid();
+      notifyIfOverlapping(payload.title, payload.time, payload.durationMin, toISODate(new Date()), existing ? existing.id : null);
       if (existing) {
         Object.assign(existing, payload);
       } else {
-        data.dailyHabits.push({ id: uid(), ...payload, checks: {} });
+        data.dailyHabits.push({ id: targetId, ...payload, checks: {} });
       }
       saveState();
       closeModal();
@@ -1199,7 +1250,9 @@
       const durationMin = Number(document.getElementById('task-duration-input').value) || 30;
       const reminder = document.getElementById('task-reminder-input').checked;
       if (!title) return;
-      data.dailyTasks.push({ id: uid(), date: ui.dailyDate, title, time, durationMin, reminder, done: false });
+      const newId = uid();
+      notifyIfOverlapping(title, time, durationMin, ui.dailyDate, null);
+      data.dailyTasks.push({ id: newId, date: ui.dailyDate, title, time, durationMin, reminder, done: false });
       document.getElementById('task-title-input').value = '';
       saveState();
       renderAll();
