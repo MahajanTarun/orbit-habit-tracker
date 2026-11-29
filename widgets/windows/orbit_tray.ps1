@@ -52,12 +52,14 @@ function Update-OrbitStatus {
         $items = @()
         foreach ($h in $data.dailyHabits) {
             if ($h.time -match "^(\d+):(\d+)$") {
-                $items += [PSCustomObject]@{ Kind="Habit"; Title=$h.title; Start=([int]$matches[1]*60 + [int]$matches[2]); Dur=[int]($h.durationMin ?? 30) }
+                $dur = if ($h.durationMin) { [int]$h.durationMin } else { 30 }
+                $items += [PSCustomObject]@{ Kind="Habit"; Title=$h.title; Start=([int]$matches[1]*60 + [int]$matches[2]); Dur=$dur }
             }
         }
         foreach ($t in $data.dailyTasks) {
             if ($t.date -eq $today -and $t.time -match "^(\d+):(\d+)$") {
-                $items += [PSCustomObject]@{ Kind="Task"; Title=$t.title; Start=([int]$matches[1]*60 + [int]$matches[2]); Dur=[int]($t.durationMin ?? 30) }
+                $dur = if ($t.durationMin) { [int]$t.durationMin } else { 30 }
+                $items += [PSCustomObject]@{ Kind="Task"; Title=$t.title; Start=([int]$matches[1]*60 + [int]$matches[2]); Dur=$dur }
             }
         }
         $items = $items | Sort-Object Start

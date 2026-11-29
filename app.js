@@ -126,6 +126,7 @@
     view: 'sheet',
     clockMode: 'live',
     lastDialRenderKey: '',
+    lastTickSecond: -1,
     year: nowInit.getFullYear(),
     month: nowInit.getMonth(),
     dailyDate: toISODate(nowInit),
@@ -528,23 +529,30 @@
     }));
   }
 
-  function updateClockTick() {
+  function updateClockTick(force = false) {
+    if (document.hidden && !force) return;
     const now = new Date();
     const h = now.getHours();
     const m = now.getMinutes();
     const s = now.getSeconds();
     const ms = now.getMilliseconds();
 
-    const secDeg = (s + ms / 1000) * 6;
-    const minDeg = (m + s / 60) * 6;
-    const hourDeg = ((h % 12) + m / 60) * 30;
+    const clockVisible = ui.view === 'clock' || document.body.classList.contains('widget-mode');
+    if (clockVisible || force) {
+      const secDeg = (s + ms / 1000) * 6;
+      const minDeg = (m + s / 60) * 6;
+      const hourDeg = ((h % 12) + m / 60) * 30;
 
-    const hHand = document.getElementById('hand-hour');
-    const mHand = document.getElementById('hand-minute');
-    const sHand = document.getElementById('hand-second');
-    if (hHand) hHand.setAttribute('transform', `rotate(${hourDeg.toFixed(2)} 220 220)`);
-    if (mHand) mHand.setAttribute('transform', `rotate(${minDeg.toFixed(2)} 220 220)`);
-    if (sHand) sHand.setAttribute('transform', `rotate(${secDeg.toFixed(2)} 220 220)`);
+      const hHand = document.getElementById('hand-hour');
+      const mHand = document.getElementById('hand-minute');
+      const sHand = document.getElementById('hand-second');
+      if (hHand) hHand.setAttribute('transform', `rotate(${hourDeg.toFixed(2)} 220 220)`);
+      if (mHand) mHand.setAttribute('transform', `rotate(${minDeg.toFixed(2)} 220 220)`);
+      if (sHand) sHand.setAttribute('transform', `rotate(${secDeg.toFixed(2)} 220 220)`);
+    }
+
+    if (!force && s === ui.lastTickSecond) return;
+    ui.lastTickSecond = s;
 
     const digitalStr = `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
     const stripTime = document.getElementById('strip-time');
@@ -560,6 +568,9 @@
 
     const { current, next, items, nowMin } = getCurrentAndNext(now);
 
+    const nextDocTitle = current ? `Orbit — ${current.title}` : 'Orbit — Habit & Task Tracker';
+    if (document.title !== nextDocTitle) document.title = nextDocTitle;
+
     // Update top strip
     const stripCur = document.getElementById('strip-current-task');
     const stripNext = document.getElementById('strip-next-task');
@@ -569,6 +580,8 @@
     if (stripNext) {
       stripNext.textContent = next ? `${next.title} at ${formatMinutes(next.startMin)}` : 'None';
     }
+
+    if (!clockVisible && !force) return;
 
     // Update Clock View cards
     const nowTitle = document.getElementById('clock-now-title');
@@ -580,7 +593,6 @@
     const dialTask = document.getElementById('clock-dial-task');
 
     if (current) {
-      document.title = `Orbit — ${current.title}`;
       const endMin = current.startMin + current.durationMin;
       const elapsed = Math.max(0, nowMin - current.startMin);
       const pct = Math.min(100, Math.round((elapsed / current.durationMin) * 100));
@@ -599,7 +611,6 @@
         nowBtn.onclick = () => toggleScheduleItem(current, toISODate(now));
       }
     } else {
-      document.title = 'Orbit — Habit & Task Tracker';
       if (nowTitle) nowTitle.textContent = 'Free Time';
       if (nowTime) nowTime.textContent = 'No active scheduled task or habit right now';
       if (nowKind) nowKind.classList.add('hidden');
@@ -1230,7 +1241,7 @@
     renderWeeklyView();
     renderDataSettings();
     renderWidgetPanel();
-    updateClockTick();
+    updateClockTick(true);
   }
 
   // Event Wiring
@@ -1910,6 +1921,13 @@
     lockApp();
   }
 
-  setInterval(updateClockTick, 250);
+  window.addEventListener('online', () => {
+    pushToGist();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) updateClockTick(true);
+  });
+
+  setInterval(() => updateClockTick(false), 250);
   setInterval(checkReminders, 15000);
 })();
