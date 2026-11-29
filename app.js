@@ -812,6 +812,7 @@
         delBtn.textContent = '×';
         delBtn.title = 'Delete goal';
         delBtn.addEventListener('click', () => {
+          if (!confirm(`Delete weekly goal "${g.title}"?`)) return;
           data.weeklyGoals = data.weeklyGoals.filter((x) => x.id !== g.id);
           saveState();
           renderSheetView();
@@ -849,6 +850,7 @@
         delBtn.className = 'btn btn-ghost btn-icon';
         delBtn.textContent = '×';
         delBtn.addEventListener('click', () => {
+          if (!confirm(`Delete monthly goal "${g.title}"?`)) return;
           data.monthlyGoals = data.monthlyGoals.filter((x) => x.id !== g.id);
           saveState();
           renderSheetView();
@@ -906,6 +908,7 @@
         del.textContent = '×';
         del.title = 'Delete task';
         del.addEventListener('click', () => {
+          if (!confirm(`Delete task "${item.title}"?`)) return;
           data.dailyTasks = data.dailyTasks.filter((t) => t.id !== item.id);
           saveState();
           renderAll();
@@ -1075,6 +1078,7 @@
 
     modalDeleteBtn.classList.toggle('hidden', !existing);
     modalDeleteBtn.onclick = () => {
+      if (!confirm(`Delete habit "${existing.title}" and its tracking history?`)) return;
       data.dailyHabits = data.dailyHabits.filter((h) => h.id !== habitId);
       saveState();
       closeModal();
