@@ -78,6 +78,11 @@
         notificationsEnabled: false,
         soundEnabled: true,
         printBlank: false
+      },
+      auth: {
+        enabled: false,
+        hash: null,
+        salt: null
       }
     };
   }
@@ -98,6 +103,12 @@
           soundEnabled: true,
           printBlank: false,
           ...(parsed.settings || {})
+        },
+        auth: {
+          enabled: false,
+          hash: null,
+          salt: null,
+          ...(parsed.auth || {})
         }
       };
     } catch {
@@ -213,16 +224,17 @@
       }));
     }
 
-    // Numbered habit labels on horizontal lines
+    // Numbered habit labels on horizontal lines (auto-scales if > 8 habits)
+    const labelFontSize = Math.min(12, Math.max(8.5, ringStep * 0.56));
     for (let i = 0; i < ringCount; i++) {
       const habit = habits[i];
       const yCenter = cy - (innerR + (ringCount - 1 - i + 0.5) * ringStep);
       const labelStr = habit ? `${i + 1}. ${habit.title}` : `${i + 1}.`;
       const txt = createSvgEl('text', {
         x: labelStartX + 4,
-        y: yCenter + 4,
+        y: yCenter + labelFontSize * 0.34,
         fill: textColor,
-        'font-size': 12,
+        'font-size': labelFontSize.toFixed(1),
         'font-weight': habit ? '500' : '400'
       });
       txt.textContent = labelStr.length > 34 ? `${labelStr.slice(0, 32)}…` : labelStr;
@@ -563,6 +575,7 @@
     const dialTask = document.getElementById('clock-dial-task');
 
     if (current) {
+      document.title = `Orbit — ${current.title}`;
       const endMin = current.startMin + current.durationMin;
       const elapsed = Math.max(0, nowMin - current.startMin);
       const pct = Math.min(100, Math.round((elapsed / current.durationMin) * 100));
@@ -581,6 +594,7 @@
         nowBtn.onclick = () => toggleScheduleItem(current, toISODate(now));
       }
     } else {
+      document.title = 'Orbit — Habit & Task Tracker';
       if (nowTitle) nowTitle.textContent = 'Free Time';
       if (nowTime) nowTime.textContent = 'No active scheduled task or habit right now';
       if (nowKind) nowKind.classList.add('hidden');
@@ -1303,7 +1317,14 @@
         try {
           const parsed = JSON.parse(String(reader.result));
           if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
-          data = { ...buildSampleData(), ...parsed };
+          data = {
+            dailyHabits: Array.isArray(parsed.dailyHabits) ? parsed.dailyHabits : [],
+            dailyTasks: Array.isArray(parsed.dailyTasks) ? parsed.dailyTasks : [],
+            weeklyGoals: Array.isArray(parsed.weeklyGoals) ? parsed.weeklyGoals : [],
+            monthlyGoals: Array.isArray(parsed.monthlyGoals) ? parsed.monthlyGoals : [],
+            settings: { ...data.settings, ...(parsed.settings || {}) },
+            auth: data.auth
+          };
           saveState();
           applyTheme();
           renderAll();
@@ -1317,7 +1338,9 @@
     });
 
     document.getElementById('load-sample-btn').addEventListener('click', () => {
+      const prevAuth = data.auth;
       data = buildSampleData();
+      data.auth = prevAuth;
       saveState();
       applyTheme();
       renderAll();
@@ -1326,7 +1349,7 @@
 
     document.getElementById('clear-data-btn').addEventListener('click', () => {
       if (!confirm('Clear all habits, tasks, and goals?')) return;
-      data = { dailyHabits: [], dailyTasks: [], weeklyGoals: [], monthlyGoals: [], settings: data.settings };
+      data = { dailyHabits: [], dailyTasks: [], weeklyGoals: [], monthlyGoals: [], settings: data.settings, auth: data.auth };
       saveState();
       renderAll();
       showToast('All data cleared.');
@@ -1353,6 +1376,82 @@
       triggerNotification('Orbit Test Reminder', 'Your reminders and sound chime are working!');
     });
 
+    // Security & App Lock
+    document.getElementById('set-passcode-btn').addEventListener('click', openPasscodeModal);
+    document.getElementById('lock-now-btn').addEventListener('click', lockApp);
+    document.getElementById('lock-app-btn').addEventListener('click', lockApp);
+    document.getElementById('disable-lock-btn').addEventListener('click', () => {
+      if (!confirm('Remove passcode lock from this device?')) return;
+      data.auth = { enabled: false, hash: null, salt: null };
+      saveState();
+      renderSecurityUI();
+      showToast('App lock removed.');
+    });
+    document.getElementById('setting-lock-enabled').addEventListener('change', (e) => {
+      if (e.target.checked && !data.auth.hash) {
+        e.target.checked = false;
+        openPasscodeModal();
+        return;
+      }
+      data.auth.enabled = e.target.checked;
+      saveState();
+      renderSecurityUI();
+    });
+
+    document.getElementById('lock-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('lock-passcode-input');
+      const errEl = document.getElementById('lock-error-msg');
+      const attempt = await sha256Hex(`${data.auth.salt}:${input.value}`);
+      if (attempt === data.auth.hash) {
+        input.value = '';
+        errEl.classList.add('hidden');
+        document.getElementById('lock-screen').classList.add('hidden');
+      } else {
+        errEl.textContent = 'Incorrect passcode. Please try again.';
+        errEl.classList.remove('hidden');
+        input.select();
+      }
+    });
+
+    document.getElementById('lock-reset-btn').addEventListener('click', () => {
+      if (!confirm('Resetting a forgotten passcode will wipe all local habits, tasks, and goals on this device. Continue?')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      data = buildSampleData();
+      saveState();
+      document.getElementById('lock-screen').classList.add('hidden');
+      renderAll();
+      renderSecurityUI();
+      showToast('Local data reset.');
+    });
+
+    // Cross-Platform Widget
+    document.getElementById('open-widget-btn').addEventListener('click', launchWidgetPopup);
+    document.getElementById('launch-widget-btn').addEventListener('click', launchWidgetPopup);
+    document.getElementById('copy-widget-url-btn').addEventListener('click', async () => {
+      const widgetUrl = new URL('./?widget=1', location.href).href;
+      try {
+        await navigator.clipboard.writeText(widgetUrl);
+        showToast('Widget URL copied to clipboard.');
+      } catch {
+        showToast(widgetUrl);
+      }
+    });
+
+    // Escape key closes modals or exits fullscreen clock
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!modalBackdrop.classList.contains('hidden')) {
+        closeModal();
+      } else {
+        const stage = document.getElementById('clock-stage');
+        if (stage && stage.classList.contains('fullscreen-mode')) {
+          stage.classList.remove('fullscreen-mode');
+          document.getElementById('clock-fullscreen-btn').textContent = 'Fullscreen';
+        }
+      }
+    });
+
     // PWA Install Prompt
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -1368,6 +1467,105 @@
     });
   }
 
+  async function sha256Hex(text) {
+    if (window.crypto && window.crypto.subtle) {
+      const buf = new TextEncoder().encode(text);
+      const digest = await window.crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16);
+  }
+
+  function renderSecurityUI() {
+    const hasPasscode = !!(data.auth && data.auth.hash);
+    const isEnabled = !!(data.auth && data.auth.enabled && hasPasscode);
+    const lockChk = document.getElementById('setting-lock-enabled');
+    const badge = document.getElementById('lock-status-badge');
+    const topLockBtn = document.getElementById('lock-app-btn');
+    const lockNowBtn = document.getElementById('lock-now-btn');
+    const disableBtn = document.getElementById('disable-lock-btn');
+
+    if (lockChk) lockChk.checked = isEnabled;
+    if (badge) {
+      badge.textContent = isEnabled ? 'Protected' : (hasPasscode ? 'Passcode Set' : 'Unlocked');
+      badge.className = `badge ${isEnabled ? 'badge-success' : 'badge-secondary'}`;
+    }
+    if (topLockBtn) topLockBtn.classList.toggle('hidden', !hasPasscode);
+    if (lockNowBtn) lockNowBtn.classList.toggle('hidden', !hasPasscode);
+    if (disableBtn) disableBtn.classList.toggle('hidden', !hasPasscode);
+  }
+
+  function lockApp() {
+    if (!data.auth || !data.auth.hash) {
+      openPasscodeModal();
+      return;
+    }
+    document.getElementById('lock-error-msg').classList.add('hidden');
+    document.getElementById('lock-passcode-input').value = '';
+    document.getElementById('lock-screen').classList.remove('hidden');
+    setTimeout(() => document.getElementById('lock-passcode-input').focus(), 50);
+  }
+
+  function openPasscodeModal() {
+    modalTitle.textContent = data.auth?.hash ? 'Change Passcode' : 'Set Personal Passcode';
+    modalFields.innerHTML = `
+      <div class="field-group">
+        <label class="field-label">New Passcode (min 4 characters)</label>
+        <input name="passcode" type="password" minlength="4" class="input" required placeholder="Enter new passcode" />
+      </div>
+      <div class="field-group">
+        <label class="field-label">Confirm Passcode</label>
+        <input name="confirm" type="password" minlength="4" class="input" required placeholder="Re-enter passcode" />
+      </div>
+    `;
+    modalDeleteBtn.classList.add('hidden');
+    modalSubmitHandler = async (fd) => {
+      const p1 = String(fd.get('passcode') || '');
+      const p2 = String(fd.get('confirm') || '');
+      if (p1.length < 4 || p1 !== p2) {
+        showToast('Passcodes must match and be at least 4 characters.');
+        return;
+      }
+      const salt = uid() + uid();
+      const hash = await sha256Hex(`${salt}:${p1}`);
+      data.auth = { enabled: true, salt, hash };
+      saveState();
+      closeModal();
+      renderSecurityUI();
+      showToast('Passcode lock enabled!');
+    };
+    modalBackdrop.classList.remove('hidden');
+  }
+
+  function launchWidgetPopup() {
+    const url = './?widget=1';
+    const popup = window.open(url, 'orbit_widget', 'width=410,height=540,menubar=no,toolbar=no,location=no,status=no');
+    if (!popup) {
+      location.href = url;
+    }
+  }
+
+  function applyUrlParams() {
+    const params = new URLSearchParams(location.search);
+    if (params.get('widget') === '1') {
+      document.body.classList.add('widget-mode');
+      document.getElementById('widget-exit-bar').classList.remove('hidden');
+      const clockTab = document.querySelector('nav.tabs-list .tab-trigger[data-view="clock"]');
+      if (clockTab) clockTab.click();
+      return;
+    }
+    const targetView = params.get('view');
+    if (targetView) {
+      const tab = document.querySelector(`nav.tabs-list .tab-trigger[data-view="${targetView}"]`);
+      if (tab) tab.click();
+    }
+  }
+
   // Register Service Worker
   if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -1377,8 +1575,13 @@
   applyTheme();
   initAnalogClockFace();
   bindEvents();
+  applyUrlParams();
   saveState();
   renderAll();
+  renderSecurityUI();
+  if (data.auth && data.auth.enabled && data.auth.hash) {
+    lockApp();
+  }
 
   setInterval(updateClockTick, 250);
   setInterval(checkReminders, 15000);

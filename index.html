@@ -19,13 +19,18 @@
       <div class="topbar-inner">
         <div class="brand-group">
           <div class="brand-logo" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" opacity="0.35"/>
+              <path d="M12 3a9 9 0 1 1-7.4 3.9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="4.6" cy="6.9" r="2" fill="#38bdf8"/>
+              <path d="M12 7.5V12l2.8 1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
             </svg>
           </div>
           <div class="brand-text">
-            <span class="brand-name">Orbit</span>
+            <div class="brand-title-wrap">
+              <span class="brand-name">Orbit</span>
+              <span class="brand-sub hide-sm">Habit &amp; Task Tracker</span>
+            </div>
             <span id="header-date-badge" class="badge badge-secondary"></span>
           </div>
         </div>
@@ -62,6 +67,10 @@
           <button id="theme-btn" class="btn btn-ghost btn-icon" title="Toggle Dark Mode" aria-label="Toggle Theme">
             <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
             <svg id="theme-icon-moon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+
+          <button id="lock-app-btn" class="btn btn-ghost btn-icon hidden" title="Lock Orbit" aria-label="Lock Orbit">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           </button>
 
           <button id="install-btn" class="btn btn-primary btn-sm hidden">Install App</button>
@@ -175,6 +184,7 @@
                   <button type="button" class="clock-mode-btn" data-clock-mode="all">All Day</button>
                 </div>
                 <span id="clock-digital-time" class="mono-time large-digital"></span>
+                <button id="open-widget-btn" class="btn btn-outline btn-sm" title="Pop out Mini Widget">Widget</button>
                 <button id="clock-fullscreen-btn" class="btn btn-outline btn-sm" title="Toggle Fullscreen">Fullscreen</button>
               </div>
             </div>
@@ -347,10 +357,77 @@
               </div>
             </div>
           </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Security &amp; App Lock</h2>
+                <p class="card-description">Protect your personal tracker with a local passcode (SHA-256 hashed on-device).</p>
+              </div>
+              <span id="lock-status-badge" class="badge badge-secondary">Unlocked</span>
+            </div>
+            <div class="card-body stack-md">
+              <label class="setting-row">
+                <div>
+                  <strong>Require Passcode on Open</strong>
+                  <p class="text-xs muted-text">Automatically locks Orbit whenever you reopen or refresh.</p>
+                </div>
+                <input type="checkbox" id="setting-lock-enabled" class="switch-checkbox" />
+              </label>
+              <div class="btn-row">
+                <button id="set-passcode-btn" class="btn btn-primary btn-sm">Set / Change Passcode</button>
+                <button id="lock-now-btn" class="btn btn-outline btn-sm hidden">Lock Now</button>
+                <button id="disable-lock-btn" class="btn btn-destructive btn-sm hidden">Remove Lock</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Cross-Platform Widget</h2>
+                <p class="card-description">Use Orbit's live clock &amp; current/next task widget on macOS, Windows, Ubuntu, Android, or iOS.</p>
+              </div>
+            </div>
+            <div class="card-body stack-md">
+              <div class="btn-row">
+                <button id="launch-widget-btn" class="btn btn-primary btn-sm">Pop-out Desktop Widget</button>
+                <button id="copy-widget-url-btn" class="btn btn-outline btn-sm">Copy Widget URL</button>
+              </div>
+              <p class="text-xs muted-text">Tip: On Android/Windows/macOS, install Orbit as a PWA and long-press the app icon for the <strong>Mini Widget</strong> shortcut, or bookmark <code>?widget=1</code>.</p>
+            </div>
+          </div>
         </div>
       </section>
 
     </main>
+
+    <!-- Widget Mode Top Strip (only visible when ?widget=1) -->
+    <div id="widget-exit-bar" class="widget-exit-bar hidden no-print">
+      <span class="brand-name" style="font-size:13px;">Orbit Widget</span>
+      <a href="./" class="btn btn-ghost btn-sm">Open Full App</a>
+    </div>
+
+    <!-- Passcode Lock Screen Overlay -->
+    <div id="lock-screen" class="lock-screen hidden no-print" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+      <div class="lock-card">
+        <div class="brand-logo lock-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" opacity="0.35"/>
+            <path d="M12 3a9 9 0 1 1-7.4 3.9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="4.6" cy="6.9" r="2" fill="#38bdf8"/>
+            <path d="M12 7.5V12l2.8 1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h2 id="lock-title" class="card-title">Orbit is Locked</h2>
+        <p class="card-description">Enter your personal passcode to view or edit your tracker.</p>
+        <form id="lock-form" class="stack-md" style="width:100%;margin-top:8px;">
+          <input type="password" id="lock-passcode-input" class="input" placeholder="Enter passcode" autocomplete="current-password" required />
+          <p id="lock-error-msg" class="text-xs hidden" style="color:var(--destructive);"></p>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Unlock Orbit</button>
+        </form>
+        <button type="button" id="lock-reset-btn" class="btn btn-ghost btn-sm" style="margin-top:8px;">Forgot passcode? Wipe local data</button>
+      </div>
+    </div>
 
     <!-- Reusable Modal Dialog for Adding/Editing Habits & Goals -->
     <div id="modal-backdrop" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modal-title">
